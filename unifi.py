@@ -116,8 +116,34 @@ class UnifiAPSW(hass.Hass):
             self.set_state(entity + "_2_4ghz_clients", state = wifi0clients, friendly_name = ap['name'].title() + " AP 2.4GHz Clients", unit_of_measurement = "Clients")
             wifi1clients = int(devs['radio_table_stats'][1]['user-num_sta'])
             self.set_state(entity + "_5ghz_clients", state = wifi1clients, friendly_name = ap['name'].title() + " AP 5GHz Clients", unit_of_measurement = "Clients")
+            uplink_type, uplink_speed, uplink_parent = self.get_ap_uplink(devs)
+            self.set_state(entity + "_uplink_type", state = uplink_type, attributes = {"friendly_name": ap['name'].title() + " AP Uplink Type", "icon": "mdi:lan-connect" if uplink_type == "Wired" else "mdi:wifi"})
+            self.set_state(entity + "_uplink_speed", state = uplink_speed, attributes = {"friendly_name": ap['name'].title() + " AP Uplink Speed", "unit_of_measurement": "Mbps", "icon": "mdi:speedometer"})
+            self.set_state(entity + "_uplink_parent", state = uplink_parent, attributes = {"friendly_name": ap['name'].title() + " AP Uplink Parent", "icon": "mdi:family-tree"})
             self.log(entity)
-            self.set_state(entity, state = numclients, attributes = {"Clients":numclients, "Guests":numguests, "Clients_wifi0":wifi0clients, "Clients_wifi1":wifi1clients, "Score":score, "CPU":str(cpu), "RAM":str(ram), "Uptime":uptime, "Activity":str(activity)+' Mbps', "Update":update})
+            self.set_state(entity, state = numclients, attributes = {"Clients":numclients, "Guests":numguests, "Clients_wifi0":wifi0clients, "Clients_wifi1":wifi1clients, "Score":score, "CPU":str(cpu), "RAM":str(ram), "Uptime":uptime, "Activity":str(activity)+' Mbps', "Update":update, "Uplink_Type":uplink_type, "Uplink_Speed":str(uplink_speed)+' Mbps', "Uplink_Parent":uplink_parent})
+
+    def get_ap_uplink(self, devs):
+        # Prefer the live uplink; fall back to last_uplink if the AP is
+        # momentarily missing one (e.g. while reconnecting).
+        uplink = devs.get('uplink') or {}
+        last_uplink = devs.get('last_uplink') or {}
+        raw_type = uplink.get('type') or last_uplink.get('type')
+        type_names = {"wire": "Wired", "wireless": "Wireless"}
+        uplink_type = type_names.get(raw_type, raw_type or "unknown")
+
+        # Wired uplinks report a negotiated link speed in Mbps. Wireless
+        # (mesh) uplinks report tx/rx rates in Kbps instead.
+        speed = uplink.get('speed')
+        if speed is None and uplink.get('tx_rate') is not None:
+            speed = round(uplink['tx_rate'] / 1000)
+        if speed is None:
+            speed = "unknown"
+
+        parent = uplink.get('uplink_device_name') or last_uplink.get('uplink_device_name')
+        if not parent:
+            parent = uplink.get('uplink_mac') or last_uplink.get('uplink_mac') or "unknown"
+        return uplink_type, speed, parent
 
     def update_switches(self, kwargs):
         self.log("Update Switches Started")
