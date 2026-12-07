@@ -39,6 +39,9 @@ For every AP configured:<br>
 <li>Create sensor for activity</li>
 <li>Create sensor for uptime</li>
 <li>Create sensors for 2.4/5ghz connected clients</li>
+<li>Create sensor for uplink type (Wired / Wireless)</li>
+<li>Create sensor for uplink speed (Mbps)</li>
+<li>Create sensor for uplink parent (name of the upstream device)</li>
 </ul>
 
 For every switch configured:<br>
